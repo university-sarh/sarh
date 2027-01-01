@@ -28,7 +28,7 @@ a{color:var(--green);font-weight:600;margin-inline-end:16px}
 .soon{opacity:.65;font-size:.9rem}
 ul{padding-inline-start:20px;margin:0}
 [hidden]{display:none!important}
-input,select{font:inherit;width:100%;padding:8px 12px;margin:4px 0 12px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+input,select,textarea{font:inherit;width:100%;padding:8px 12px;margin:4px 0 12px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 .primary{background:var(--green);color:var(--on);border-color:var(--green);font-weight:600}
 .done{border-inline-start-color:var(--green)}.locked{opacity:.55}
 .note{font-size:.9rem;opacity:.75}.err{color:var(--gold);font-weight:600}
@@ -68,7 +68,7 @@ input,select{font:inherit;width:100%;padding:8px 12px;margin:4px 0 12px;backgrou
 <h2>إضافة المحتوى</h2>
 <label>التخصص<select id="cMajor"></select></label>
 <label>الدرجة<select id="cDegree"></select></label>
-<label>رابط المقاطع<input id="cAudio" type="url" dir="ltr" placeholder="https://"></label>
+<label>روابط المقاطع (كل رابط في سطر)<textarea id="cAudio" rows="5" dir="ltr" placeholder="https://"></textarea></label>
 <label>رابط الاختبار<input id="cTest" type="url" dir="ltr" placeholder="https://"></label>
 <button class="primary" id="cSave">احفظ المحتوى</button>
 <p class="note" id="cMsg" role="status"></p>
@@ -108,8 +108,8 @@ const key=()=>$("cMajor").value+"_"+$("cDegree").value;
 function fill(){const c=content[key()]||{};$("cAudio").value=c.audio||"";$("cTest").value=c.test||""}
 $("cMajor").onchange=$("cDegree").onchange=()=>{$("cMsg").textContent="";fill()};
 $("cSave").onclick=async()=>{
-  const audio=$("cAudio").value.trim(),test=$("cTest").value.trim(),say=t=>$("cMsg").textContent=t;
-  if([audio,test].some(u=>u&&!u.startsWith("https://")))return say("الرابط لازم يبدأ بـ https://");
+  const parts=$("cAudio").value.split(/\s+/).filter(Boolean),audio=parts.join("\n"),test=$("cTest").value.trim(),say=t=>$("cMsg").textContent=t;
+  if([...parts,test].some(u=>u&&!u.startsWith("https://")))return say("الرابط لازم يبدأ بـ https://");
   say("لحظة...");
   try{await setDoc(doc(db,"content",key()),{audio,test});say("انحفظ ✅")}catch(e){say("ما انحفظ: "+e.code)}
 };
@@ -169,7 +169,7 @@ function student(s){
     const box=el("div","","step"+(i<s.degree?" done":i>s.degree?" locked":""));
     box.append(el("h3",d),el("p",t),el("span",i<s.degree?"✅ أنجزتها":i===s.degree?"📍 أنت هنا":"🔒 تنفتح بعد اللي قبلها","note"));
     const l=content[s.major+"_"+i];
-    if(l&&i<=s.degree)[["audio","استمع للمقاطع"],["test","ابدأ الاختبار"]].forEach(([k,n])=>{if(l[k]){const a=el("a",n);a.href=l[k];a.target="_blank";a.rel="noopener";box.append(el("br",""),a)}});
+    if(l&&i<=s.degree){const add=(u,n)=>{const a=el("a",n);a.href=u;a.target="_blank";a.rel="noopener";box.append(el("br",""),a)};(l.audio||"").split("\n").filter(Boolean).forEach((u,k)=>add(u,"استمع للمقطع "+(k+1)));if(l.test)add(l.test,"ابدأ الاختبار")}
     return box;
   }));
 }
