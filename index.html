@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>جامعة صرح</title>
+<meta name="claude:search" content="نموذج تجريبي لمسابقة بنظام الجامعة لطلاب حلقة: دخول للطالب وللمشرف، ومسار لكل تخصص من الدبلوم إلى الدكتوراة، ولوحة يعتمد منها المشرف انتقال الطلاب. تصميم أخضر وذهبي.">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f7f5;--card:#fff;--ink:#10261f;--green:#0d5c47;--on:#fff;--gold:#b98a1f;--line:#cfded7;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1a16;--card:#132620;--ink:#e8f1ed;--green:#5cc2a2;--on:#08221a;--gold:#e0b552;--line:#29443b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1a16;--card:#132620;--ink:#e8f1ed;--green:#5cc2a2;--on:#08221a;--gold:#e0b552;--line:#29443b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.8 "Tajawal",Tahoma,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 18px 48px}
+h1,h2,h3{font-family:"Tajawal",Tahoma,sans-serif;font-weight:800;line-height:1.4;margin:0}
+h1{font-size:2.6rem;color:var(--green)}
+h2{font-size:1.4rem;margin:36px 0 12px}
+header{border-bottom:4px double var(--gold);padding-bottom:16px}
+.majors{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;cursor:pointer;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+button[aria-pressed="true"]{background:var(--green);color:var(--on);border-color:var(--green);font-weight:600}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.step{background:var(--card);border:1px solid var(--line);border-inline-start:6px solid var(--gold);border-radius:8px;padding:12px 16px;margin-top:10px}
+.step:nth-child(1){margin-inline-start:60px}.step:nth-child(2){margin-inline-start:40px}.step:nth-child(3){margin-inline-start:20px}
+.step p{margin:2px 0 6px}
+a{color:var(--green);font-weight:600;margin-inline-end:16px}
+.soon{opacity:.65;font-size:.9rem}
+ul{padding-inline-start:20px;margin:0}
+[hidden]{display:none!important}
+input,select{font:inherit;width:100%;padding:8px 12px;margin:4px 0 12px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.primary{background:var(--green);color:var(--on);border-color:var(--green);font-weight:600}
+.done{border-inline-start-color:var(--green)}.locked{opacity:.55}
+.note{font-size:.9rem;opacity:.75}.err{color:var(--gold);font-weight:600}
+.row{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>جامعة صرح 🎓</h1>
+<p>مسابقة الترم الثاني: اختر تخصصك، تعلّم، وارتقِ من الدبلوم إلى الدكتوراة.</p>
+</header>
+<section id="login">
+<h2>تسجيل الدخول</h2>
+<div class="majors"><button id="tS" aria-pressed="true">طالب</button><button id="tA" aria-pressed="false">مشرف</button></div>
+<p></p>
+<label><span id="whoLabel">اسمك الأول واسم أبوك</span><input id="who"></label>
+<div id="majorBox"><label>تخصصك (أول مرة تسجل)<select id="major"></select></label></div>
+<label><span id="pinLabel">الرمز السري (٦ أرقام)</span><input id="pin" type="password"></label>
+<p class="err" id="err" role="alert"></p>
+<button class="primary" id="go">ادخل</button>
+<button id="reg">تسجيل جديد</button>
+</section>
+
+<section id="student" hidden>
+<h2 id="hello"></h2>
+<button class="out">خروج</button>
+<h2 id="title"></h2>
+<div id="ladder"></div>
+<h2>أنظمة الجامعة</h2>
+<ul><li>مدة المقطع من ٥ إلى ١٠ دقائق، ومعه سؤالين أو ثلاثة.</li><li>نسبة النجاح ٧٠٪.</li><li>اللي ما يجتاز يعيد المحاولة بعد يوم.</li><li>المشرف يعتمد انتقالك للدرجة اللي بعدها.</li></ul>
+</section>
+
+<section id="admin" hidden>
+<h2>لوحة المشرف</h2>
+<button class="out">خروج</button>
+<div id="list"></div>
+</section>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,collection,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ١) الصق إعدادات مشروعك هنا */
+const firebaseConfig={apiKey:"AIzaSyAi0wQ7s9aMVPtqr97sU-e727MV4WKv9KA",authDomain:"jamiat-sarh.firebaseapp.com",projectId:"jamiat-sarh",storageBucket:"jamiat-sarh.firebasestorage.app",messagingSenderId:"883342191918",appId:"1:883342191918:web:a760f3619963dec6ad1ebf"};
+/* ٢) الصق معرّف حساب المشرف (UID) هنا */
+const ADMIN_UID="Yfzjae764sYPYbSic0lSsghGPI13";
+
+const majors=["السيرة النبوية","الأحاديث","الفقه","التفسير وعلوم القرآن","العقيدة","التاريخ","اللغة الإنجليزية"];
+const degrees=[["الدبلوم","٣ مقاطع + اختبار قصير"],["البكالوريوس","٤ مقاطع + اختبار أشمل"],["الماجستير","٥ مقاطع + اختبار وتلخيص"],["الدكتوراة","٥ مقاطع + درس قصير تلقيه لزملائك"]];
+/* حط الروابط هنا: "اسم التخصص|اسم الدرجة": {audio:"رابط", test:"رابط"} */
+const links={};
+
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+const fail=t=>$("err").textContent=t;
+const view=id=>["login","student","admin"].forEach(x=>$(x).hidden=x!==id);
+let isAdmin=false,registering=false,stop=null;
+
+function tab(a){isAdmin=a;$("tA").setAttribute("aria-pressed",a);$("tS").setAttribute("aria-pressed",!a);
+  $("majorBox").hidden=$("reg").hidden=a;
+  $("whoLabel").textContent=a?"البريد الإلكتروني":"اسمك الأول واسم أبوك";
+  $("pinLabel").textContent=a?"كلمة المرور":"الرمز السري (٦ أرقام)";fail("")}
+$("tS").onclick=()=>tab(false);$("tA").onclick=()=>tab(true);
+$("major").replaceChildren(...majors.map((m,i)=>new Option(m,i)));
+
+const clean=n=>n.trim().replace(/\s+/g," ").replace(/[أإآ]/g,"ا");
+async function emailFor(name){
+  const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(clean(name)));
+  return [...new Uint8Array(h)].slice(0,16).map(b=>b.toString(16).padStart(2,"0")).join("")+"@sarh.example";
+}
+
+async function enter(create){
+  const name=$("who").value.trim(),raw=$("pin").value,pin=isAdmin?raw:raw.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  if(!name||!pin)return fail("عبّ الخانتين.");
+  if(create&&pin.length<6)return fail("الرمز لازم ٦ أرقام على الأقل.");
+  fail("لحظة...");
+  try{
+    const email=isAdmin?name:await emailFor(name);
+    registering=create;
+    if(create){
+      const c=await createUserWithEmailAndPassword(auth,email,pin);
+      await setDoc(doc(db,"users",c.user.uid),{name,major:+$("major").value,degree:0});
+      registering=false;await show(c.user);
+    }else await signInWithEmailAndPassword(auth,email,pin);
+    $("pin").value="";fail("");
+  }catch(e){
+    registering=false;
+    fail(e.code==="auth/email-already-in-use"?"الاسم مسجل من قبل. اضغط ادخل، أو أضف اسم العائلة.":
+      e.code==="auth/invalid-credential"?"الاسم أو الرمز غير صحيح.":"ما تم الدخول: "+(e.code||e.message));
+  }
+}
+$("go").onclick=()=>enter(false);
+$("reg").onclick=()=>enter(true);
+document.querySelectorAll(".out").forEach(b=>b.onclick=()=>signOut(auth));
+
+async function show(user){
+  if(stop){stop();stop=null}
+  if(!user)return view("login");
+  if(user.uid===ADMIN_UID){
+    stop=onSnapshot(collection(db,"users"),q=>$("list").replaceChildren(...q.docs.map(card)));
+    return view("admin");
+  }
+  stop=onSnapshot(doc(db,"users",user.uid),d=>{if(d.exists())student(d.data())});
+  view("student");
+}
+onAuthStateChanged(auth,u=>{if(!registering)show(u)});
+
+function student(s){
+  $("hello").textContent="هلا "+s.name;
+  $("title").textContent="مسار "+majors[s.major];
+  $("ladder").replaceChildren(...degrees.map(([d,t],i)=>{
+    const box=el("div","","step"+(i<s.degree?" done":i>s.degree?" locked":""));
+    box.append(el("h3",d),el("p",t),el("span",i<s.degree?"✅ أنجزتها":i===s.degree?"📍 أنت هنا":"🔒 تنفتح بعد اللي قبلها","note"));
+    const l=links[majors[s.major]+"|"+d];
+    if(l&&i<=s.degree)[["audio","استمع للمقاطع"],["test","ابدأ الاختبار"]].forEach(([k,n])=>{if(l[k]){const a=el("a",n);a.href=l[k];a.target="_blank";box.append(el("br",""),a)}});
+    return box;
+  }));
+}
+function card(d){
+  const s=d.data(),row=el("div","","row");
+  row.append(el("h3",s.name),el("p",majors[s.major]+": "+(s.degree<4?"في "+degrees[s.degree][0]:"تخرّج 🎓")));
+  const set=v=>updateDoc(d.ref,{degree:v}).catch(e=>alert("ما انحفظ: "+e.code));
+  if(s.degree<4){const b=el("button","اعتمد "+degrees[s.degree][0]);b.onclick=()=>set(s.degree+1);row.append(b)}
+  if(s.degree>0){const u=el("button","تراجع عن "+degrees[s.degree-1][0]);u.onclick=()=>set(s.degree-1);row.append(" ",u)}
+  return row;
+}
+</script>
+</body>
+</html>
