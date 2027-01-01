@@ -65,6 +65,14 @@ input,select{font:inherit;width:100%;padding:8px 12px;margin:4px 0 12px;backgrou
 <section id="admin" hidden>
 <h2>لوحة المشرف</h2>
 <button class="out">خروج</button>
+<h2>إضافة المحتوى</h2>
+<label>التخصص<select id="cMajor"></select></label>
+<label>الدرجة<select id="cDegree"></select></label>
+<label>رابط المقاطع<input id="cAudio" type="url" dir="ltr" placeholder="https://"></label>
+<label>رابط الاختبار<input id="cTest" type="url" dir="ltr" placeholder="https://"></label>
+<button class="primary" id="cSave">احفظ المحتوى</button>
+<p class="note" id="cMsg" role="status"></p>
+<h2>الطلاب</h2>
 <div id="list"></div>
 </section>
 </main>
@@ -80,8 +88,7 @@ const ADMIN_UID="Yfzjae764sYPYbSic0lSsghGPI13";
 
 const majors=["السيرة النبوية","الأحاديث","الفقه","التفسير وعلوم القرآن","العقيدة","التاريخ","اللغة الإنجليزية"];
 const degrees=[["الدبلوم","٣ مقاطع + اختبار قصير"],["البكالوريوس","٤ مقاطع + اختبار أشمل"],["الماجستير","٥ مقاطع + اختبار وتلخيص"],["الدكتوراة","٥ مقاطع + درس قصير تلقيه لزملائك"]];
-/* حط الروابط هنا: "اسم التخصص|اسم الدرجة": {audio:"رابط", test:"رابط"} */
-const links={};
+let content={},me=null,stopContent=null;
 
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id);
@@ -95,7 +102,17 @@ function tab(a){isAdmin=a;$("tA").setAttribute("aria-pressed",a);$("tS").setAttr
   $("whoLabel").textContent=a?"البريد الإلكتروني":"اسمك الأول واسم أبوك";
   $("pinLabel").textContent=a?"كلمة المرور":"الرمز السري (٦ أرقام)";fail("")}
 $("tS").onclick=()=>tab(false);$("tA").onclick=()=>tab(true);
-$("major").replaceChildren(...majors.map((m,i)=>new Option(m,i)));
+["major","cMajor"].forEach(id=>$(id).replaceChildren(...majors.map((m,i)=>new Option(m,i))));
+$("cDegree").replaceChildren(...degrees.map((d,i)=>new Option(d[0],i)));
+const key=()=>$("cMajor").value+"_"+$("cDegree").value;
+function fill(){const c=content[key()]||{};$("cAudio").value=c.audio||"";$("cTest").value=c.test||""}
+$("cMajor").onchange=$("cDegree").onchange=()=>{$("cMsg").textContent="";fill()};
+$("cSave").onclick=async()=>{
+  const audio=$("cAudio").value.trim(),test=$("cTest").value.trim(),say=t=>$("cMsg").textContent=t;
+  if([audio,test].some(u=>u&&!u.startsWith("https://")))return say("الرابط لازم يبدأ بـ https://");
+  say("لحظة...");
+  try{await setDoc(doc(db,"content",key()),{audio,test});say("انحفظ ✅")}catch(e){say("ما انحفظ: "+e.code)}
+};
 
 const clean=n=>n.trim().replace(/\s+/g," ").replace(/[أإآ]/g,"ا");
 async function emailFor(name){
@@ -129,12 +146,18 @@ document.querySelectorAll(".out").forEach(b=>b.onclick=()=>signOut(auth));
 
 async function show(user){
   if(stop){stop();stop=null}
+  if(stopContent){stopContent();stopContent=null}
+  me=null;content={};
   if(!user)return view("login");
+  stopContent=onSnapshot(collection(db,"content"),q=>{
+    content=Object.fromEntries(q.docs.map(d=>[d.id,d.data()]));
+    if(user.uid===ADMIN_UID)fill();else if(me)student(me);
+  },e=>$("cMsg").textContent="تعذر تحميل المحتوى: "+e.code);
   if(user.uid===ADMIN_UID){
-    stop=onSnapshot(collection(db,"users"),q=>$("list").replaceChildren(...q.docs.map(card)));
+    stop=onSnapshot(collection(db,"users"),q=>$("list").replaceChildren(...(q.empty?[el("p","ما سجل أحد للحين.","note")]:q.docs.map(card))),e=>$("list").replaceChildren(el("p","تعذر تحميل الطلاب: "+e.code,"err")));
     return view("admin");
   }
-  stop=onSnapshot(doc(db,"users",user.uid),d=>{if(d.exists())student(d.data())});
+  stop=onSnapshot(doc(db,"users",user.uid),d=>{if(d.exists()){me=d.data();student(me)}});
   view("student");
 }
 onAuthStateChanged(auth,u=>{if(!registering)show(u)});
@@ -145,8 +168,8 @@ function student(s){
   $("ladder").replaceChildren(...degrees.map(([d,t],i)=>{
     const box=el("div","","step"+(i<s.degree?" done":i>s.degree?" locked":""));
     box.append(el("h3",d),el("p",t),el("span",i<s.degree?"✅ أنجزتها":i===s.degree?"📍 أنت هنا":"🔒 تنفتح بعد اللي قبلها","note"));
-    const l=links[majors[s.major]+"|"+d];
-    if(l&&i<=s.degree)[["audio","استمع للمقاطع"],["test","ابدأ الاختبار"]].forEach(([k,n])=>{if(l[k]){const a=el("a",n);a.href=l[k];a.target="_blank";box.append(el("br",""),a)}});
+    const l=content[s.major+"_"+i];
+    if(l&&i<=s.degree)[["audio","استمع للمقاطع"],["test","ابدأ الاختبار"]].forEach(([k,n])=>{if(l[k]){const a=el("a",n);a.href=l[k];a.target="_blank";a.rel="noopener";box.append(el("br",""),a)}});
     return box;
   }));
 }
